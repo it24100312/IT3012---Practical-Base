@@ -35,6 +35,16 @@ class VisualGridHuntGame:
             if tuple(op_pos) != (0, 0) and tuple(op_pos) not in self.walls and tuple(op_pos) not in self.food_positions:
                 self.opponents.append(op_pos)
 
+        # Generate toxic traps that the agent should avoid
+        self.toxic_traps = set()
+        target_traps = min(3, max(0, (self.width * self.height) // 12))
+        while len(self.toxic_traps) < target_traps:
+            tx = random.randint(0, self.width - 1)
+            ty = random.randint(0, self.height - 1)
+            trap_pos = (tx, ty)
+            if trap_pos != (0, 0) and trap_pos not in self.walls and trap_pos not in self.food_positions and [tx, ty] not in self.opponents:
+                self.toxic_traps.add(trap_pos)
+
         self.score = 0
         self.steps = 0
         self.collision = False
@@ -44,6 +54,7 @@ class VisualGridHuntGame:
             'agent_pos': list(self.agent_pos),
             'opponent_positions': [list(op) for op in self.opponents],
             'smells_food': tuple(self.agent_pos) in self.food_positions,
+            'smells_toxin': tuple(self.agent_pos) in self.toxic_traps,
             'hit_wall': tuple(self.agent_pos) in self.walls,
             'collision': self.collision,
             'score': self.score,
@@ -67,6 +78,9 @@ class VisualGridHuntGame:
             self.score -= 5
         else:
             self.agent_pos = new_pos
+
+        if tuple(self.agent_pos) in self.toxic_traps:
+            self.score -= 15
 
         tuple_pos = tuple(self.agent_pos)
         if tuple_pos in self.food_positions:
@@ -152,6 +166,21 @@ class GridGameGUI:
             y1 = (self.env.height - 1 - oy) * self.cell_size + offset
             self.canvas.create_rectangle(x1, y1, x1 + self.cell_size * 0.6, y1 + self.cell_size * 0.6, fill="#990000",
                                          outline="#7a0000")
+
+        for tx, ty in self.env.toxic_traps:
+            offset = self.cell_size * 0.18
+            x1 = tx * self.cell_size + offset
+            y1 = (self.env.height - 1 - ty) * self.cell_size + offset
+            x2 = x1 + self.cell_size * 0.64
+            y2 = y1 + self.cell_size * 0.64
+            self.canvas.create_polygon(
+                x1 + self.cell_size * 0.32, y1,
+                x2, y1 + self.cell_size * 0.32,
+                x1 + self.cell_size * 0.32, y2,
+                x1, y1 + self.cell_size * 0.32,
+                fill="#8b5cf6",
+                outline="#6d28d9"
+            )
 
         ax, ay = self.env.agent_pos
         offset = self.cell_size * 0.15
