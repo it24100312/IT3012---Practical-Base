@@ -2,6 +2,8 @@
 import random
 import tkinter as tk
 
+from agent import ModelBasedAgent, SimpleReflexAgent
+
 
 class VisualGridHuntGame:
     """A flexible Pacman-style grid environment with support for configurable opponents and larger scales."""
@@ -10,6 +12,7 @@ class VisualGridHuntGame:
         self.width = width
         self.height = height
         self.agent_pos = [0, 0]  # Starting position (x, y)
+        self.agent_direction = 'Up'
 
         if custom_walls is not None:
             self.walls = set(custom_walls)
@@ -49,13 +52,38 @@ class VisualGridHuntGame:
         self.steps = 0
         self.collision = False
 
+    def _direction_left(self, direction: str) -> str:
+        order = ['Up', 'Left', 'Down', 'Right']
+        return order[(order.index(direction) + 1) % 4]
+
+    def _direction_right(self, direction: str) -> str:
+        order = ['Up', 'Right', 'Down', 'Left']
+        return order[(order.index(direction) + 1) % 4]
+
+    def _step_from_direction(self, direction: str, position: list[int]) -> list[int]:
+        new_pos = list(position)
+        if direction == 'Up':
+            new_pos[1] = min(self.height - 1, new_pos[1] + 1)
+        elif direction == 'Down':
+            new_pos[1] = max(0, new_pos[1] - 1)
+        elif direction == 'Left':
+            new_pos[0] = max(0, new_pos[0] - 1)
+        elif direction == 'Right':
+            new_pos[0] = min(self.width - 1, new_pos[0] + 1)
+        return new_pos
+
+    def _cell_ahead_is_wall(self) -> bool:
+        return tuple(self._step_from_direction(self.agent_direction, self.agent_pos)) in self.walls
+
+    def _cell_ahead_has_food(self) -> bool:
+        return tuple(self._step_from_direction(self.agent_direction, self.agent_pos)) in self.food_positions
+
     def get_percept(self) -> dict:
         return {
-            'agent_pos': list(self.agent_pos),
-            'opponent_positions': [list(op) for op in self.opponents],
-            'smells_food': tuple(self.agent_pos) in self.food_positions,
-            'smells_toxin': tuple(self.agent_pos) in self.toxic_traps,
-            'hit_wall': tuple(self.agent_pos) in self.walls,
+            'wall_ahead': self._cell_ahead_is_wall(),
+            'food_here': tuple(self.agent_pos) in self.food_positions,
+            'toxin_here': tuple(self.agent_pos) in self.toxic_traps,
+            'wall_here': tuple(self.agent_pos) in self.walls,
             'collision': self.collision,
             'score': self.score,
             'remaining_food': len(self.food_positions)
@@ -65,18 +93,30 @@ class VisualGridHuntGame:
         self.steps += 1
         new_pos = list(self.agent_pos)
 
-        if action == 'Up':
+        if action == 'TurnLeft':
+            self.agent_direction = self._direction_left(self.agent_direction)
+        elif action == 'TurnRight':
+            self.agent_direction = self._direction_right(self.agent_direction)
+        elif action == 'Forward':
+            new_pos = self._step_from_direction(self.agent_direction, self.agent_pos)
+        elif action == 'Suck':
+            pass
+        elif action == 'Up':
             new_pos[1] = min(self.height - 1, new_pos[1] + 1)
+            self.agent_direction = 'Up'
         elif action == 'Down':
             new_pos[1] = max(0, new_pos[1] - 1)
+            self.agent_direction = 'Down'
         elif action == 'Left':
             new_pos[0] = max(0, new_pos[0] - 1)
+            self.agent_direction = 'Left'
         elif action == 'Right':
             new_pos[0] = min(self.width - 1, new_pos[0] + 1)
+            self.agent_direction = 'Right'
 
-        if tuple(new_pos) in self.walls:
+        if action in {'Forward', 'Up', 'Down', 'Left', 'Right'} and tuple(new_pos) in self.walls:
             self.score -= 5
-        else:
+        elif action in {'Forward', 'Up', 'Down', 'Left', 'Right'}:
             self.agent_pos = new_pos
 
         if tuple(self.agent_pos) in self.toxic_traps:
@@ -109,12 +149,13 @@ class VisualGridHuntGame:
 class GridGameGUI:
     """Tkinter wrapper that dynamically scales cell sizes to keep larger grids on screen."""
 
-    def __init__(self, root, width=10, height=10, num_food=12, num_opponents=2, walls=None):
+    def __init__(self, root, width=10, height=10, num_food=12, num_opponents=2, walls=None, agent=None):
         self.root = root
         self.root.title("IT3012 - Scalable Multi-Agent Grid Hunt")
 
         self.env = VisualGridHuntGame(width=width, height=height, num_food=num_food, num_opponents=num_opponents,
                                       custom_walls=walls)
+        self.agent = agent or ModelBasedAgent()
 
         # Dynamically calculate cell size so the total canvas fits nicely within a 600x600 window ceiling
         max_canvas_dim = 600
@@ -194,7 +235,8 @@ class GridGameGUI:
 
         def step():
             if not self.env.is_done():
-                action = random.choice(['Up', 'Down', 'Left', 'Right'])
+                percept = self.env.get_percept()
+                action = self.agent.sense_and_act(percept)
                 self.env.execute_action(action)
 
                 self.draw_grid()
@@ -211,5 +253,5 @@ class GridGameGUI:
 if __name__ == "__main__":
     root = tk.Tk()
     # Try a larger grid size like 12x12 with 15 food and 3 opponents!
-    app = GridGameGUI(root, width=12, height=12, num_food=15, num_opponents=0)
+    app = GridGameGUI(root, width=12, height=12, num_food=15, num_opponents=0, agent=ModelBasedAgent())
     root.mainloop()
