@@ -1,7 +1,8 @@
 """Agent implementations used by the grid-world labs."""
 
 import random
-
+import heapq
+from collections import deque
 
 class GreedyGridAgent:
     """A simple agent that tries to move around systematically to clear the grid."""
@@ -64,3 +65,130 @@ class ModelBasedAgent:
 
         self.last_action = 'Forward'
         return self.last_action
+
+class SearchAgent:
+    def __init__(self):
+        self.plan = []
+        self.active_algo = 'BFS'
+
+    def _get_neighbors(self, position, walls, grid_size):
+        width, height = grid_size
+        x, y = position
+
+        candidates = [
+            ('Up', (x, y + 1)),
+            ('Right', (x + 1, y)),
+            ('Down', (x, y - 1)),
+            ('Left', (x - 1, y))
+        ]
+
+        for action, next_position in candidates:
+            next_x, next_y = next_position
+
+            if (
+                0 <= next_x < width
+                and 0 <= next_y < height
+                and next_position not in walls
+            ):
+                yield action, next_position
+
+    def bfs_search(self, start_pos, goal_pos, walls, grid_size):
+        start_pos = tuple(start_pos)
+        goal_pos = tuple(goal_pos)
+        walls = {tuple(wall) for wall in walls}
+
+        frontier = deque([(start_pos, [])])
+        reached = {start_pos}
+
+        while frontier:
+            current_pos, path = frontier.popleft()
+
+            if current_pos == goal_pos:
+                return path
+
+            for action, next_pos in self._get_neighbors(current_pos, walls, grid_size):
+                if next_pos not in reached:
+                    reached.add(next_pos)
+                    frontier.append((next_pos, path + [action]))
+
+        return None
+
+    def dfs_search(self, start_pos, goal_pos, walls, grid_size):
+        start_pos = tuple(start_pos)
+        goal_pos = tuple(goal_pos)
+        walls = {tuple(wall) for wall in walls}
+
+        frontier = [(start_pos, [])]
+        reached = {start_pos}
+
+        while frontier:
+            current_pos, path = frontier.pop()
+
+            if current_pos == goal_pos:
+                return path
+
+            for action, next_pos in self._get_neighbors(current_pos, walls, grid_size):
+                if next_pos not in reached:
+                    reached.add(next_pos)
+                    frontier.append((next_pos, path + [action]))
+        return None
+
+    def ucs_search(self, start_pos, goal_pos, walls, grid_size):
+        start_pos = tuple(start_pos)
+        goal_pos = tuple(goal_pos)
+        walls = {tuple(wall) for wall in walls}
+
+        frontier = [(0, 0, start_pos, [])]
+        reached = {start_pos}
+        counter = 1
+
+        while frontier:
+            cost, _, current_pos, path = heapq.heappop(frontier)
+
+            if current_pos == goal_pos:
+                return path
+
+            for action, next_pos in self._get_neighbors(current_pos, walls, grid_size):
+                if next_pos not in reached:
+                    reached.add(next_pos)
+                    heapq.heappush(
+                        frontier,
+                        (cost + 1, counter, next_pos, path + [action])
+                    )
+                    counter += 1
+
+        return None
+    def sense_and_act(self, percept):
+        if percept.get('food_here'):
+            return 'Suck'
+
+        if not self.plan:
+            start_pos = tuple(percept['agent_pos'])
+            foods = [tuple(food) for food in percept['all_food']]
+
+            if not foods:
+                return 'Suck'
+
+            goal_pos = min(
+                foods,
+                key=lambda food: abs(food[0] - start_pos[0]) + abs(food[1] - start_pos[1])
+            )
+
+            search_methods = {
+                'BFS': self.bfs_search,
+                'DFS': self.dfs_search,
+                'UCS': self.ucs_search
+            }
+
+            search_method = search_methods.get(self.active_algo, self.bfs_search)
+            self.plan = search_method(
+                start_pos,
+                goal_pos,
+                percept['walls'],
+                percept['grid_size']
+            ) or []
+
+        if self.plan:
+            return self.plan.pop(0)
+
+        return 'Suck'

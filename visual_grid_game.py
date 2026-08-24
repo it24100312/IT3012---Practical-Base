@@ -2,7 +2,7 @@
 import random
 import tkinter as tk
 
-from agent import ModelBasedAgent, SimpleReflexAgent
+from agent import ModelBasedAgent, SimpleReflexAgent, SearchAgent
 
 
 class VisualGridHuntGame:
@@ -79,15 +79,20 @@ class VisualGridHuntGame:
         return tuple(self._step_from_direction(self.agent_direction, self.agent_pos)) in self.food_positions
 
     def get_percept(self) -> dict:
-        return {
-            'wall_ahead': self._cell_ahead_is_wall(),
-            'food_here': tuple(self.agent_pos) in self.food_positions,
-            'toxin_here': tuple(self.agent_pos) in self.toxic_traps,
-            'wall_here': tuple(self.agent_pos) in self.walls,
-            'collision': self.collision,
-            'score': self.score,
-            'remaining_food': len(self.food_positions)
-        }
+     return {
+        'agent_pos': list(self.agent_pos),
+        'wall_ahead': self._cell_ahead_is_wall(),
+        'food_here': tuple(self.agent_pos) in self.food_positions,
+        'toxin_here': tuple(self.agent_pos) in self.toxic_traps,
+        'wall_here': tuple(self.agent_pos) in self.walls,
+        'collision': self.collision,
+        'score': self.score,
+        'remaining_food': len(self.food_positions),
+        'grid_size': (self.width, self.height),
+        'walls': list(self.walls),
+        'all_food': list(self.food_positions)
+        
+    }
 
     def execute_action(self, action: str):
         self.steps += 1
@@ -253,5 +258,12 @@ class GridGameGUI:
 if __name__ == "__main__":
     root = tk.Tk()
     # Try a larger grid size like 12x12 with 15 food and 3 opponents!
-    app = GridGameGUI(root, width=12, height=12, num_food=15, num_opponents=0, agent=ModelBasedAgent())
+    app = GridGameGUI(
+    root,
+    width=12,
+    height=12,
+    num_food=15,
+    num_opponents=0,
+    agent=SearchAgent()
+)
     root.mainloop()
