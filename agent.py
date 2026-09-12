@@ -2,6 +2,7 @@
 
 import random
 import heapq
+import math
 from collections import deque
 
 class GreedyGridAgent:
@@ -158,15 +159,68 @@ class SearchAgent:
                     counter += 1
 
         return None
+
+    def manhattan_distance(self, pos, goal):
+        x1, y1 = pos
+        x2, y2 = goal
+        return abs(x1 - x2) + abs(y1 - y2)
+
+    def euclidean_distance(self, pos, goal):
+        x1, y1 = pos
+        x2, y2 = goal
+        return math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2)
+
+    def astar_search(self, start_pos, goal_pos, walls, grid_size, heuristic_type='manhattan'):
+        start_pos = tuple(start_pos)
+        goal_pos = tuple(goal_pos)
+        walls = {tuple(wall) for wall in walls}
+
+        heuristic = self.manhattan_distance if heuristic_type == 'manhattan' else self.euclidean_distance
+
+        frontier = []
+        reached_states = set()
+        counter = 1
+
+        g_start = 0
+        h_start = heuristic(start_pos, goal_pos)
+        f_start = g_start + h_start
+        heapq.heappush(frontier, (f_start, g_start, start_pos, []))
+
+        while frontier:
+            f_cost, g_cost, current_pos, path_taken = heapq.heappop(frontier)
+
+            if current_pos == goal_pos:
+                return path_taken
+
+            if current_pos in reached_states:
+                continue
+            reached_states.add(current_pos)
+
+            for action, next_pos in self._get_neighbors(current_pos, walls, grid_size):
+                if next_pos not in reached_states:
+                    g_new = g_cost + 1
+                    h_new = heuristic(next_pos, goal_pos)
+                    f_new = g_new + h_new
+                    heapq.heappush(
+                        frontier,
+                        (f_new, g_new, next_pos, path_taken + [action])
+                    )
+                    counter += 1
+
+        return None
+
     def sense_and_act(self, percept):
         if percept.get('food_here'):
             return 'Suck'
 
         if not self.plan:
             start_pos = tuple(percept['agent_pos'])
+            remaining_food = percept['remaining_food']
             foods = [tuple(food) for food in percept['all_food']]
+            walls = percept['walls']
+            grid_size = percept['grid_size']
 
-            if not foods:
+            if not foods or remaining_food == 0:
                 return 'Suck'
 
             goal_pos = min(
@@ -174,19 +228,16 @@ class SearchAgent:
                 key=lambda food: abs(food[0] - start_pos[0]) + abs(food[1] - start_pos[1])
             )
 
-            search_methods = {
-                'BFS': self.bfs_search,
-                'DFS': self.dfs_search,
-                'UCS': self.ucs_search
-            }
-
-            search_method = search_methods.get(self.active_algo, self.bfs_search)
-            self.plan = search_method(
-                start_pos,
-                goal_pos,
-                percept['walls'],
-                percept['grid_size']
-            ) or []
+            if self.active_algo == 'BFS':
+                self.plan = self.bfs_search(start_pos, goal_pos, walls, grid_size) or []
+            elif self.active_algo == 'DFS':
+                self.plan = self.dfs_search(start_pos, goal_pos, walls, grid_size) or []
+            elif self.active_algo == 'UCS':
+                self.plan = self.ucs_search(start_pos, goal_pos, walls, grid_size) or []
+            elif self.active_algo == 'AStar':
+                self.plan = self.astar_search(start_pos, goal_pos, walls, grid_size, heuristic_type='manhattan') or []
+            else:
+                self.plan = self.bfs_search(start_pos, goal_pos, walls, grid_size) or []
 
         if self.plan:
             return self.plan.pop(0)

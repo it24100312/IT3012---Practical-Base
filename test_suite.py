@@ -105,6 +105,57 @@ class TestPractical3_SearchAgent(unittest.TestCase):
         self.assertTrue(is_empty_or_none, "BFS should return None or [] when the goal is unreachable.")
 
 
+class TestPractical4_AStarAgent(unittest.TestCase):
+    """
+    Tests for Practical 4: Informed Search.
+    Focuses on heuristic functions and the A* Search implementation.
+    """
+
+    def setUp(self):
+        try:
+            self.search_agent = SearchAgent()
+        except NameError:
+            self.fail("SearchAgent class not found.")
+
+    def test_manhattan_distance(self):
+        """Test 5: manhattan_distance((0,0), (3,4)) must equal 7."""
+        result = self.search_agent.manhattan_distance((0, 0), (3, 4))
+        self.assertEqual(result, 7, "manhattan_distance((0,0),(3,4)) should be 7.")
+
+    def test_euclidean_distance(self):
+        """Test 6: euclidean_distance((0,0), (3,4)) must equal 5.0."""
+        result = self.search_agent.euclidean_distance((0, 0), (3, 4))
+        self.assertAlmostEqual(result, 5.0, msg="euclidean_distance((0,0),(3,4)) should be 5.0.")
+
+    def test_astar_shortest_path(self):
+        """Test 7: A* must find the same optimal path length as BFS on the U-shaped maze."""
+        grid_size = (4, 4)
+        start_pos = (0, 0)
+        goal_pos = (3, 3)
+        walls = [(1, 0), (2, 0), (0, 2), (1, 2), (2, 2)]
+
+        try:
+            path = self.search_agent.astar_search(start_pos, goal_pos, walls, grid_size)
+        except AttributeError:
+            self.fail("astar_search method not implemented in SearchAgent.")
+
+        self.assertIsNotNone(path, "A* returned None. No path found.")
+        self.assertIsInstance(path, list, "A* should return a list of actions (strings).")
+        self.assertEqual(len(path), 6, f"A* did not find the optimal path. Expected 6 steps, got {len(path)}.")
+
+    def test_astar_unreachable_goal(self):
+        """Test 8: A* must correctly return failure (None/Empty) if goal is blocked."""
+        grid_size = (3, 3)
+        start_pos = (0, 0)
+        goal_pos = (2, 2)
+        walls = [(1, 2), (2, 1), (1, 1)]
+
+        path = self.search_agent.astar_search(start_pos, goal_pos, walls, grid_size)
+
+        is_empty_or_none = (path is None) or (len(path) == 0)
+        self.assertTrue(is_empty_or_none, "A* should return None or [] when the goal is unreachable.")
+
+
 if __name__ == '__main__':
     # Run the test suite
     print("=== IT3012: Intelligent Agents - Autograder Test Suite ===\n")
